@@ -696,7 +696,7 @@ const Main = (() => {
 
   // ===== オープニング（10/31-6）: 絵1枚＋その下の文の11画面。タップで次へ、右上の「とばす」、最後のあとはタイトルへ =====
   const OP_ART = 1137 / 640;   // 絵の縦横比（11/27-6: 24枚とも 640×1137）
-  const STORY_FONT = 15, STORY_LH = 1.4, STORY_BAND_LH = 21;   // 11/27-1e: オープニング・エンディング共通の字の大きさと行間（帯の行の高さ 15×1.4）
+  const STORY_FONT = 15, STORY_LH = 1.4, STORY_BAND_LH = 28.5, STORY_BAND_PAD = 10, STORY_TALK_TOP = 6;   // 11/28-6: 帯の行の高さ 15×1.9、帯の上下の余白10px（前は 21・5）。白地の上の余白は6pxのまま（8px以上だと375×667でエンディングが25回になり、シーン12の会話がはみ出すため）   // 11/27-1e: オープニング・エンディング共通の字の大きさと行間（帯の行の高さ 15×1.4）
   // ===== 11/27-6 決定: 絵は表示時に拡大縮小せず、あらかじめ同じ型に切った画像にする（オープニング・エンディング共通） =====
   //   型: 640×1137 の JPEG。上から0〜77%が絵、77%〜100%が白地（全部同じクリーム色 #fcf5e8 ＝ 画面の地の色）。作り方は docs/story_images.py
   //   表示は、この画像を枠（画面の幅いっぱい。入らなければ高さに合わせる）にそのまま置くだけ。画面ごとの拡大縮小・左右のぼかし埋めはしない
@@ -748,7 +748,7 @@ const Main = (() => {
     const narr = lines.filter(l => !OP_WHO.test(l)), talk = lines.filter(l => OP_WHO.test(l));
     const sc = $("screen-opening"), g = storyGeo(sc), txt = $("op-text");
     Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${STORY_FONT}px`, lineHeight: String(STORY_LH) });
-    const room = g.H - OP_FOOT - (g.line + 6);   // 11/27-5: 白地の高さ（線から下、下の文字の上まで）
+    const room = g.H - OP_FOOT - (g.line + STORY_TALK_TOP);   // 11/27-5: 白地の高さ（線から下、下の文字の上まで）
     const bands = storyBandGroups($("op-band"), g, narr, opHTML, STORY_BAND_ROWS.op);   // 11/27-7: 帯に入らない地の文は次のタップへ
     const talks = storySplit(talk, gr => storyTextH(txt, gr.map(opLineHTML).join("")) <= room + 0.5);
     return storyParts(bands, talks);
@@ -766,7 +766,7 @@ const Main = (() => {
     const sc = $("screen-opening"), txt = $("op-text");
     if (!sc.clientWidth || !sc.clientHeight) return;
     const g = storyGeo(sc);
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${STORY_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + 6}px` });
+    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${STORY_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + STORY_TALK_TOP}px` });
     storyPlace(g, $("op-img"), $("op-paper"));
     const band = $("op-band");
     Object.assign(band.style, { left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });
@@ -847,7 +847,7 @@ const Main = (() => {
     }
     const sc = $("screen-story"), g = storyGeo(sc), txt = $("ed-text");
     Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${ED_FONT}px`, lineHeight: String(STORY_LH) });
-    const room = foot => g.H - foot - (g.line + 6);
+    const room = foot => g.H - foot - (g.line + STORY_TALK_TOP);
     scenes.forEach((s, si) => {
       const lastScene = si === scenes.length - 1;
       const bands = storyBandGroups($("ed-band"), g, s.narr, l => Ruby.html(l.text), STORY_BAND_ROWS.ed);   // 11/27-7: 帯に入らない地の文は次のタップへ
@@ -878,7 +878,7 @@ const Main = (() => {
   }
   function storyBand(box, texts, rows) {   // texts: ルビつきの HTML の文。rows: 帯の高さ（行の数）
     box.style.display = texts.length ? "" : "none";
-    box.style.height = `${rows * STORY_BAND_LH + 10}px`;   // 上下の内側の余白 5px ずつ。11/27-7: 高さは固定（入らない文は storyBandGroups で次のタップに回してある）
+    box.style.height = `${rows * STORY_BAND_LH + STORY_BAND_PAD * 2}px`;   // 上下の内側の余白 5px ずつ。11/27-7: 高さは固定（入らない文は storyBandGroups で次のタップに回してある）
     if (!texts.length) { box.innerHTML = ""; box.dataset.lines = 0; return; }
     box.dataset.lines = storyBandBest(box, texts);   // 確かめ用: 行の数
     box.querySelectorAll(".ed-band-s").forEach((e, k) => {   // 11/28-5: 文ごとに順に（0.9秒＋0.2秒ずつずらす）
@@ -945,9 +945,9 @@ const Main = (() => {
     if (!sc.clientWidth || !sc.clientHeight || !pg) return {};
     const g = storyGeo(sc);
     storyPlace(g, $("ed-img"), $("ed-paper"));
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${ED_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + 6}px` });   // 11/27-1c: 左右の余白は12pxずつ
+    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${ED_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + STORY_TALK_TOP}px` });   // 11/27-1c: 左右の余白は12pxずつ
     const band = $("ed-band");
-    Object.assign(band.style, { left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });   // 11/27-1e: 帯の字も15px・行間1.4（21px）
+    Object.assign(band.style, { left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });   // 11/27-1e: 帯の字も15px。11/28-6: 行の高さ28.5px
     storyBand(band, pg.narr.map(l => Ruby.html(l.text)), STORY_BAND_ROWS.ed);
     const last = edIdx === edList.length - 1, reserve = last ? ED_FOOT_LAST : ED_FOOT;
     const r = txt.getBoundingClientRect(), s0 = sc.getBoundingClientRect();
