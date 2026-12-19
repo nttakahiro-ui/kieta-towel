@@ -20,13 +20,19 @@ const SAVE_V1_WORDS = [
   "洗濯表示", "水洗い", "漂白剤", "柔軟剤", "洗濯ネット", "引きつれ", "陰干し", "たっぷりの水", "タオルソムリエ", "生乾き",   // ステージ12
 ];
 
+// 語の書き方だけを変えたときの読みかえ（前の名前 → 今の名前。12/19-5）。前に取ったカードがそのまま残る。書き方を変えたら、ここに1行足す（前の行は消さない）
+const SAVE_RENAMES = {
+  "泉州タオル": "大阪泉州タオル",   // 12/19-5
+};
+const saveName = n => { while (SAVE_RENAMES[n]) n = SAVE_RENAMES[n]; return n; };
+
 // 前の形の保存データを、今の形にする（変換はこの関数1つだけ）。d は JSON から読んだもの。もとの d は書き換えない
 //   もう今の形なら、そのまま返す（2回走らせても変わらない）。今の120語にない語（顔料・ブランド）は捨てる → 未獲得になる
 function convertSave(d, words) {
   if (d.ver >= SAVE_VER) return d;
   const now = new Set(words.map(w => w.word));
   // もう名前になっているものはそのまま（ブラウザに残った前の版の画面で開くと、名前のまま ver だけが消えるため）
-  const nameOf = id => { const n = now.has(id) ? id : SAVE_V1_WORDS[id - 1]; return now.has(n) ? n : null; };
+  const nameOf = id => { const n = saveName(now.has(saveName(id)) ? id : SAVE_V1_WORDS[id - 1]); return now.has(n) ? n : null; };
   const names = o => Object.fromEntries(Object.keys(o || {}).filter(id => o[id] && nameOf(id)).map(id => [nameOf(id), true]));
   const out = Object.assign({}, d, { ver: SAVE_VER, cards: names(d.cards), retake: names(d.retake) });
   out.found = Object.fromEntries(Object.entries(d.found || {}).map(([s, ids]) => [s, (ids || []).map(nameOf).filter(Boolean)]));
@@ -39,9 +45,10 @@ function convertSave(d, words) {
 
 // 保存データの3つを、語の名前 → 今の words.js の番号に（読むとき）。今の120語にない名前は出さない（未獲得になる）
 function saveToIds(d, words) {
-  const id = new Map(words.map(w => [w.word, w.id])), ids = o => Object.fromEntries(Object.keys(o || {}).filter(k => o[k] && id.has(k)).map(k => [id.get(k), true]));
+  const id = new Map(words.map(w => [w.word, w.id])), idOf = k => id.get(saveName(k));
+  const ids = o => Object.fromEntries(Object.keys(o || {}).filter(k => o[k] && idOf(k)).map(k => [idOf(k), true]));
   const out = Object.assign({}, d, { cards: ids(d.cards), retake: ids(d.retake) });
-  out.found = Object.fromEntries(Object.entries(d.found || {}).map(([s, a]) => [s, (a || []).filter(k => id.has(k)).map(k => id.get(k))]));
+  out.found = Object.fromEntries(Object.entries(d.found || {}).map(([s, a]) => [s, (a || []).filter(idOf).map(idOf)]));
   // 図鑑の「NEW」は「前に見たカードの数」との差で出す。なくなった語の分だけ枚数が減るので、見た数も合わせる
   const n = Object.keys(out.cards).length;
   for (const k of ["zukanSeen", "zukanBounce"]) if (d[k] != null) out[k] = Math.min(d[k], n);

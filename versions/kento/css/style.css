@@ -836,7 +836,7 @@ rt { font-size: 0.5em; font-weight: normal; line-height: 1; letter-spacing: 0; c
 .quiz-get-fly .get-label { font-size: 24px; font-weight: bold; color: #b0801a; margin-bottom: 10px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; transition: opacity .25s; }
 .quiz-get-fly .card { width: 190px; box-sizing: border-box; text-align: center; padding: 10px 10px 12px; border-color: #e0b03a; animation: cardShine 1.0s ease-out both; transform-origin: center center; }
 .quiz-get-fly .card .pic { max-width: none; width: 100%; }
-.quiz-get-fly .card .w { font-size: 24px; margin: 0; }
+.quiz-get-fly .card .w { font-size: 24px; margin: 0 -4px; }   /* 12/19-5: 左右に4pxずつ広げて、7文字の語（大阪泉州タオルなど）を1行に */
 .quiz-get-fly .card .w .kn { font-size: 12px; }
 .quiz-get-fly.fly { background: rgba(255,250,232,0); transition: background .4s; }
 .quiz-get-fly.fly .get-label { opacity: 0; }
