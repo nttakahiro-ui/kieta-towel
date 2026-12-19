@@ -16,7 +16,9 @@ for (const f of ["words.js", "stages.js", "texts.js"]) new Function("window", fs
 const WORDS = window.WORDS, STAGES = window.STAGES || [], TEXTS = window.TEXTS;
 const EASY = new Set(Array.from(fs.readFileSync(path.join(ROOT, "tools/kanji_g1-4.txt"), "utf8").trim()));
 const isKanji = c => /[㐀-鿿々〆ヶ]/.test(c);
-const hard = s => Array.from(s).some(c => isKanji(c) && !EASY.has(c));
+// 12/19-2: 小学4年生までの漢字だけでも、読みがむずかしい地名にはルビをつける。「東京新宿」は「東京青梅」のはずれ（正解だけにルビが出ると答えが分かるので、そろえる）
+const FORCE = ["東京青梅", "東京新宿", "青梅"];
+const hard = s => FORCE.includes(s) || Array.from(s).some(c => isKanji(c) && !EASY.has(c));
 const hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 // 語（surface）と読み（reading）を合わせて、漢字のかたまりごとの [位置, 長さ, 読み] にする。合わせられないときは語全体に1つ
@@ -32,7 +34,7 @@ function align(surface, reading) {
 
 const tokenizer = await new Promise((ok, ng) => kuromoji.builder({ dicPath: path.join(path.dirname(require.resolve("kuromoji")), "../dict") }).build((e, t) => e ? ng(e) : ok(t)));
 // 辞書がまちがえる・読めない語（手で入れた読み）。一覧では「手で入れた」と出る
-const MANUAL = { "吸水速乾": "きゅうすいそっかん", "綿あめ": "わたあめ", "後染め": "あとぞめ", "強撚糸": "きょうねんし", "後晒し": "あとざらし", "日本独特": "にほんどくとく", "混打綿": "こんだめん", "混綿": "こんめん", "梳綿": "そめん", "虹色": "にじいろ", "洗濯物": "せんたくもの", "大喜び": "おおよろこび" };   // 11/27-1: 虹色（辞書は「にじしょく」）。12/19-1: 洗濯物（せんたくぶつ）・大喜び（だいよろこび）
+const MANUAL = { "吸水速乾": "きゅうすいそっかん", "綿あめ": "わたあめ", "後染め": "あとぞめ", "強撚糸": "きょうねんし", "後晒し": "あとざらし", "日本独特": "にほんどくとく", "混打綿": "こんだめん", "混綿": "こんめん", "梳綿": "そめん", "虹色": "にじいろ", "洗濯物": "せんたくもの", "大喜び": "おおよろこび", "三重県伊勢": "みえけんいせ", "東京新宿": "とうきょうしんじゅく", "伊勢湾": "いせわん", "青梅": "おうめ", "津": "つ" };   // 11/27-1: 虹色（辞書は「にじしょく」）。12/19-1: 洗濯物（せんたくぶつ）・大喜び（だいよろこび）
 const byWord = [...WORDS.map(w => ({ word: w.word, kana: w.kana, src: "120語の kana" })), ...Object.entries(MANUAL).map(([word, kana]) => ({ word, kana, src: "手で入れた" }))]
   .sort((a, b) => b.word.length - a.word.length);
 
@@ -125,8 +127,8 @@ for (const [s, v] of Object.entries(dictVotes)) {
 fs.writeFileSync(path.join(K, "data/ruby.js"),
   "// ふりがな（ルビ）の表。tools/ruby_build.mjs で作る（11/7-18）。手で直すときは docs/ふりがな一覧_1107.md も直す\n" +
   "//   text: 文 → [[位置, 文字数, 読み], ...]（漢字のかたまりごと）。dict: 語 → 同じ形（表にない文を組み立てたとき、語を探してつける）\n" +
-  "//   kana: お題のはずれの語（同じステージの120語にない語）の読み。easy: 小学4年生までに習う漢字（この字だけの語にはルビをつけない。11/22-10）\n" +
-  "window.RUBY = " + JSON.stringify({ text: textTable, dict, kana: kanaOf, easy: [...EASY].join("") }) + ";\n");
+  "//   kana: お題のはずれの語（同じステージの120語にない語）の読み。easy: 小学4年生までに習う漢字（この字だけの語にはルビをつけない。11/22-10）。force: easy の字だけでもルビをつける語（12/19-2）\n" +
+  "window.RUBY = " + JSON.stringify({ text: textTable, dict, kana: kanaOf, easy: [...EASY].join(""), force: FORCE }) + ";\n");
 
 const list = [...rows.values()].sort((a, b) => (a.src > b.src ? -1 : a.src < b.src ? 1 : 0) || a.surface.localeCompare(b.surface, "ja"));
 const md = ["# ふりがな一覧（11/7-18。検討版）", "",

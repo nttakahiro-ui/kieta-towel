@@ -41,7 +41,7 @@ const Ruby = (() => {
   const kana = w => (R.kana && R.kana[w]) || "";
   // 11/22-10: ルビをつける語か（小学4年生までに習わない漢字をふくむ）。お題の正解とはずれを同じ決まりで見る
   const EASY = new Set(Array.from(R.easy || ""));
-  const hard = w => Array.from(String(w == null ? "" : w)).some(c => /[㐀-鿿々〆ヶ]/.test(c) && (!R.easy || !EASY.has(c)));
+  const hard = w => (R.force || []).includes(w) || Array.from(String(w == null ? "" : w)).some(c => /[㐀-鿿々〆ヶ]/.test(c) && (!R.easy || !EASY.has(c)));
   // 文の中の「漢字（よみ）」のかっこ書きを、ルビにする（11/7-30。オープニングの文）: かっこを消した文を返し、その文のルビを表に入れる
   function inline(text) {
     text = text == null ? "" : String(text);
