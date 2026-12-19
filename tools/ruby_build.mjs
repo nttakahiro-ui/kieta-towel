@@ -32,7 +32,7 @@ function align(surface, reading) {
 
 const tokenizer = await new Promise((ok, ng) => kuromoji.builder({ dicPath: path.join(path.dirname(require.resolve("kuromoji")), "../dict") }).build((e, t) => e ? ng(e) : ok(t)));
 // 辞書がまちがえる・読めない語（手で入れた読み）。一覧では「手で入れた」と出る
-const MANUAL = { "吸水速乾": "きゅうすいそっかん", "綿あめ": "わたあめ", "後染め": "あとぞめ", "強撚糸": "きょうねんし", "後晒し": "あとざらし", "日本独特": "にほんどくとく", "混打綿": "こんだめん", "混綿": "こんめん", "梳綿": "そめん", "虹色": "にじいろ" };   // 11/27-1: 虹色（辞書は「にじしょく」）
+const MANUAL = { "吸水速乾": "きゅうすいそっかん", "綿あめ": "わたあめ", "後染め": "あとぞめ", "強撚糸": "きょうねんし", "後晒し": "あとざらし", "日本独特": "にほんどくとく", "混打綿": "こんだめん", "混綿": "こんめん", "梳綿": "そめん", "虹色": "にじいろ", "洗濯物": "せんたくもの", "大喜び": "おおよろこび" };   // 11/27-1: 虹色（辞書は「にじしょく」）。12/19-1: 洗濯物（せんたくぶつ）・大喜び（だいよろこび）
 const byWord = [...WORDS.map(w => ({ word: w.word, kana: w.kana, src: "120語の kana" })), ...Object.entries(MANUAL).map(([word, kana]) => ({ word, kana, src: "手で入れた" }))]
   .sort((a, b) => b.word.length - a.word.length);
 
@@ -108,7 +108,10 @@ for (const [o, places] of others) {
 const walk = (o, p) => typeof o === "string" ? annotate(o, "画面の文 " + p) : o && typeof o === "object" && Object.entries(o).forEach(([k, v]) => walk(v, p + "." + k));
 for (const k of ["results", "odaiForm", "quiz", "lessons", "hints"]) walk(TEXTS[k], k);   // lessons・hints はチュートリアルの吹き出し（11/7-20）
 // 11/27-1: エンディングのセリフ（シーンごと）と話す人の名前
-for (const l of (TEXTS.ending && TEXTS.ending.lines) || []) { annotate(l.text, `エンディング シーン${l.scene}`); if (l.who) annotate(l.who, `エンディング シーン${l.scene}の話す人`); }
+// 12/19-1: 紙芝居の文は1行ずつの配列（units の lines）。オープニングもここで読みをつける（前は文の中のかっこ書き）
+const story = (units, at) => units.forEach(u => { u.lines.forEach(x => annotate(x, at)); if (u.who) annotate(u.who, at + "の話す人"); });
+TEXTS.opening.screens.forEach((us, i) => story(us, `オープニング 画面${i + 1}`));
+TEXTS.ending.scenes.forEach(s => story(s.units, `エンディング シーン${s.scene}`));
 for (const s of ["時間切れ！ 正解は", "正解は", "クイズで不正解。あとで受け直せる", "旅で助けられなかった。もう一度あそんで助けよう", "ベスト更新！", "ランク："]) annotate(s, "画面の文（quiz.js・cards.js）");
 // 文の組み立てで使う語の表（120語の名前など。文の表にない文に使う）
 for (const w of WORDS) if (hard(w.word)) { const v = (dictVotes[w.word] ||= {}); (v[hira(w.kana)] ||= { n: 0, spans: align(w.word, w.kana) }).n += 100; }

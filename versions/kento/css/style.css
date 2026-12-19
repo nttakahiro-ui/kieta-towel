@@ -746,41 +746,22 @@ body { position: fixed; inset: 0; }
 }
 .card .w .kn { display: block; font-size: 10px; font-weight: normal; color: #6f8a5a; line-height: 1.2; letter-spacing: .02em; }   /* 語句の上のふりがな（11/1） */
 
-/* オープニング（10/31-6）: 絵は上に切らずに置き、絵の下のクリーム色の場所から下に文。位置と文字の大きさは main.js の layoutOpening */
+/* オープニング（10/31-6）: 絵は上に切らずに置き、絵の下のクリーム色の場所から下に文。位置と文字の大きさは main.js の makeStory */
 #screen-opening { background: #fcf5e8; overflow: hidden; padding: 0; cursor: pointer; }
 #screen-opening.active { display: block; }
-.op-blur { position: absolute; left: 0; right: 0; top: 0; background: center top / cover no-repeat; filter: blur(18px); transform: scale(1.08); opacity: .8; }
-.op-blur::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(transparent, #fcf5e8); }
 .op-img { position: absolute; top: 0; display: block; }
 .op-img.in { animation: op-in .45s ease-out both; }
 @keyframes op-in { from { opacity: 0; } to { opacity: 1; } }
-.op-text.in { animation: op-in .3s ease-out both; }   /* 文の切りかえ（10/31-8） */
-.op-text { position: absolute; left: 50%; transform: translateX(-50%); color: #4b3a1a; line-height: 1.6; text-align: left; word-break: keep-all; }
-.op-text p { margin: 0 0 .35em; }
-.op-text .op-who { display: inline-block; font-size: .78em; font-weight: bold; color: #8a6420; margin-right: .1em; }   /* 話す人の名前 */
 .op-foot { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 14px; font-size: 13px; color: #b0883a; }
 .op-foot #op-tap { animation: op-blink 1.6s ease-in-out infinite; }
 .op-skip { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 2; font-family: var(--font); font-size: 14px; color: #5d4a22; background: rgba(255,250,236,.88); border: 1.5px solid #e0c58a; border-radius: 999px; padding: 5px 14px; cursor: pointer; }
-/* エンディング（11/27-1・指摘94）: オープニングと同じ見た目（.op-*）。1回に出すのはセリフ1つ。ナレーションは話す人の名前なしの帯 */
+/* エンディング（11/27-1・指摘94）: オープニングと同じ見た目（.op-*）。文字の出し方は下の 12/19-1 */
 #screen-story { background: #fcf5e8; overflow: hidden; padding: 0; cursor: pointer; }
 #screen-story.active { display: block; }
-.ed-text p { margin: 0 0 .3em; }
-.ed-text .ed-who { font-weight: bold; color: #8a6420; margin-right: .3em; }   /* 話す人の名前（文頭に色つき。名前の行は別に取らない） */
-/* 11/27-1b: ナレーションは絵の上部に細い半透明の帯（黒30%・白い字14px）。2行をこえるときは2段 */
-.ed-band { position: absolute; top: max(52px, calc(env(safe-area-inset-top) + 46px)); z-index: 1; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
-.ed-band-row { background: rgba(0,0,0,.4); color: #fff; padding: 5px 12px; text-align: left; word-break: normal; overflow-wrap: normal; line-break: strict; }   /* 11/27-1d: 左寄せ（2行目も左端から）。内側の余白は左右12px。折り返しと禁則は会話と同じ */   /* 11/27-1c: 黒30%→40%、字は15px（main.js）。黒いふちはつけない */
-/* 11/27-1f 決定: 帯が出るときは「左から右へのワイプ」（オープニング・エンディング共通。11/27-1e のブラインドはやめた）。帯と字が左端から右へ0.5秒で現れる。
-   現れる端は24pxの幅でやわらかくぼかす（mask の linear-gradient: 左が不透明・右が透明の境を動かす）。段が複数なら上の段から0.25秒ずつずらす（11/28-1）（main.js の animation-delay）。出終わったら mask を外す */
 @property --wipe { syntax: "<length-percentage>"; inherits: false; initial-value: calc(100% + 24px); }
-.ed-band-row { --wipe: calc(100% + 24px); -webkit-mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); animation: band-wipe 1.2s linear both;   /* 11/28-3: 0.9秒→1.2秒（11/28-1 で0.5→0.9）（main.js の STORY_WIPE と同じ） */ }
-.ed-band-row.open { -webkit-mask-image: none; mask-image: none; }
 @keyframes band-wipe { from { --wipe: 0%; } to { --wipe: calc(100% + 24px); } }
-@media (prefers-reduced-motion: reduce) { .ed-band-row { animation: none; -webkit-mask-image: none; mask-image: none; } }
-/* 11/27-1c 決定: 会話は文字単位でふつうに折り返す。「、」「。」「」」「！」「？」「…」は行頭に来ない（line-break: strict） */
-.ed-text { word-break: normal; overflow-wrap: normal; line-break: strict; }
-.ed-band-row rt { color: #fff; }
 .ed-tap { animation: op-blink 1.6s ease-in-out infinite; }
-.ed-go { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px)); z-index: 2; font-size: 19px; padding: 10px 34px; white-space: nowrap; }   /* 最後のセリフの「タイトルへ」。最後の絵では、文の下にこのボタンの場所をあける（layoutStory） */
+.ed-go { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px)); z-index: 2; font-size: 19px; padding: 10px 34px; white-space: nowrap; }   /* 最後のセリフの「タイトルへ」。最後の絵では「タップで次へ」の代わりに出す */
 @keyframes op-blink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 
 /* カードの絵（11/6-6）: 語句の上に正方形の絵。いちばん大きくて 160px（絵のファイルはその2倍の 320px） */
@@ -1118,18 +1099,16 @@ button.ub.ub-s { width: auto; padding: 5px 12px 6px; font-size: 14px; }
 .op-foot { display: block; height: 1.4em; }
 .op-foot > span:first-child { position: absolute; right: calc(50% + 7px); white-space: nowrap; }
 .op-foot > span:last-child { position: absolute; left: calc(50% + 7px); white-space: nowrap; }
-.op-text p:last-child { margin-bottom: 0; }   /* 11/27-5: 最後の文の下の余白は白地の高さに数えない（見た目は同じ） */
-/* 11/27-6 決定: ナレーションの帯は高さを固定した1つの箱（高さは main.js の storyBand。オープニング3行分・エンディング2行分）。文は帯の左上から。
-   地の文がいくつもあっても同じ箱の中に行として入れる（段ごとに別の帯にしない）。帯の色・字・ワイプは前と同じ */
-.ed-band { box-sizing: border-box; display: block; gap: 0; background: rgba(0,0,0,.4); padding: 5px 12px; }
-.ed-band-row { background: none; padding: 0; }
-/* （11/28-6 でやめた）11/27-6: 帯の中のルビは行の高さを広げない（行の間かくを 15px×1.4 にそろえ、帯の高さを固定するため）。ルビは漢字の真上に重ねて置く */
-.ed-text p.talk-in { animation: op-in .4s ease-out both; }   /* 11/28-3: 会話は1つずつ0.4秒でふわっと（main.js の STORY_TALK_FADE と同じ） */
-/* 11/28-5: 帯は箱を先に出し、文を1本ずつ順にワイプ（文1本0.9秒。ずらしは main.js）。折り返した文は各行を同時に（box-decoration-break: clone）。
-   上の余白（padding-top。行の高さは変わらない）は、ふりがなもワイプの中に入れるため */
-.ed-band-row { animation: none; -webkit-mask-image: none; mask-image: none; }
-.ed-band-s { --wipe: calc(100% + 24px); padding-top: .8em; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); animation: band-wipe .9s linear both; }
-.ed-band-s.open { -webkit-mask-image: none; mask-image: none; }
-@media (prefers-reduced-motion: reduce) { .ed-band-s { animation: none; -webkit-mask-image: none; mask-image: none; } }
-/* 11/28-6: 帯の内側の余白は上下10px・左右12px。行の高さ15×1.9（28.5px）で、ルビは行の上側の行間に収める（ルビを詰める処理はやめた） */
-.ed-band { padding: 10px 12px; }
+/* ===== 12/19-1: オープニング・エンディングの文字の出し方（見本は docs/見本_ナレーション.png・見本_セリフ.png）。位置・大きさは main.js の STORY と layout ===== */
+/* 1行ずつ。高さを固定し、字は行の下側にそろえる（ルビは上側の行間に入り、行の高さを広げない）。折り返さない（改行は原稿のとおり） */
+.st-line { height: var(--st-lh); line-height: var(--st-lh); display: flex; align-items: flex-end; white-space: nowrap; color: #111; text-align: left; }
+/* ナレーション: 絵の下の白地に。枠なし。1行ずつ左から右へワイプ（端は24pxぼかす。0.9秒。ずらしは main.js） */
+.st-narr { position: absolute; pointer-events: none; }
+.st-narr .st-in { --wipe: calc(100% + 24px); -webkit-mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); mask-image: linear-gradient(to right, #000 calc(var(--wipe) - 24px), transparent var(--wipe)); animation: band-wipe .9s linear both; }
+.st-narr .st-in.open { animation: none; -webkit-mask-image: none; mask-image: none; }
+/* セリフ: 白い半透明の角丸の箱。左上に話す人の名前の札 */
+.st-box { position: absolute; box-sizing: border-box; display: none; background: rgba(255,255,255,.9); border-radius: 9px; pointer-events: none; }
+.st-box.on { display: block; }
+.st-box.in, .st-say.in { animation: op-in .4s ease-out both; }
+.st-who { position: absolute; left: 14px; top: -14px; height: 24px; box-sizing: border-box; padding: 0 14px 3px; display: flex; align-items: flex-end; border-radius: 7px; color: #fff; font-size: 12px; line-height: 18px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .st-narr .st-in { animation: none; -webkit-mask-image: none; mask-image: none; } }

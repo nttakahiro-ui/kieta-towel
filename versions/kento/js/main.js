@@ -694,301 +694,133 @@ const Main = (() => {
     setTimeout(() => fx.classList.remove("on"), 1700);
   }
 
-  // ===== オープニング（10/31-6）: 絵1枚＋その下の文の11画面。タップで次へ、右上の「とばす」、最後のあとはタイトルへ =====
-  const OP_ART = 1137 / 640;   // 絵の縦横比（11/27-6: 24枚とも 640×1137）
-  const STORY_FONT = 15, STORY_LH = 1.4, STORY_BAND_LH = 28.5, STORY_BAND_PAD = 10, STORY_TALK_TOP = 6;   // 11/28-6: 帯の行の高さ 15×1.9、帯の上下の余白10px（前は 21・5）。白地の上の余白は6pxのまま（8px以上だと375×667でエンディングが25回になり、シーン12の会話がはみ出すため）   // 11/27-1e: オープニング・エンディング共通の字の大きさと行間（帯の行の高さ 15×1.4）
-  // ===== 11/27-6 決定: 絵は表示時に拡大縮小せず、あらかじめ同じ型に切った画像にする（オープニング・エンディング共通） =====
-  //   型: 640×1137 の JPEG。上から0〜77%が絵、77%〜100%が白地（全部同じクリーム色 #fcf5e8 ＝ 画面の地の色）。作り方は docs/story_images.py
-  //   表示は、この画像を枠（画面の幅いっぱい。入らなければ高さに合わせる）にそのまま置くだけ。画面ごとの拡大縮小・左右のぼかし埋めはしない
-  //   画面の幅が広いときの左右の余白は、画面の地の色（白地と同じクリーム色）
-  //   絵の枠・白地・帯・「タップで次へ」「○/13」「とばす」の位置は、全画面で同じpx
-  const STORY_LINE = 0.77;     // 白地の上辺（絵の高さに対する割合）
-  const STORY_BAND_ROWS = { op: 3, ed: 2 };   // 11/27-6 決定: ナレーションの帯の高さ（行の数。行の高さ 15px×1.4）。行が少ない画面でも高さは同じ
-  const STORY_TALK_MAX = 3;    // 1回に出す会話は3つまで（11/27-1b・11/27-1e）
-  // 枠と白地の位置（画面の大きさだけで決まる。どの画面でも同じ）
-  function storyGeo(sc) {
-    const W = sc.clientWidth, H = sc.clientHeight;
-    let iw = W, ih = W * OP_ART;
-    if (ih > H) { ih = H; iw = H / OP_ART; }
-    const line = Math.round(ih * STORY_LINE * 10) / 10;
-    return { W, H, line, left: (W - iw) / 2, iw, ih, tw: Math.min(iw, 520) - 24 };
-  }
-  // 絵を枠にそのまま置く（11/27-6。絵ごとの拡大縮小はしない）
-  function storyPlace(g, img, paper) {
-    Object.assign(img.style, { width: `${g.iw}px`, height: `${g.ih}px`, left: `${g.left}px`, top: "0px" });
-    paper.style.top = `${g.line}px`;
-  }
-  // 会話の高さを測る（白地の幅・字の大きさで）
-  function storyTextH(txt, html) { const keep = txt.innerHTML; txt.innerHTML = html; const h = txt.scrollHeight; txt.innerHTML = keep; return h; }
-  // 会話を、白地に入る回に分ける: いちばん少ない回の数で。同じ回の数なら、数がなるべくそろう分け方（同じなら前の回が多め）。1回に3つまで
-  function storySplit(lines, fits) {
-    const n = lines.length;
-    if (!n) return [[]];
-    const parts = (a, k) => k === 1 ? [[n - a]] : [].concat(...[1, 2, 3].filter(s => a + s < n).map(s => parts(a + s, k - 1).map(r => [s, ...r])));
-    for (let k = Math.ceil(n / STORY_TALK_MAX); k <= n; k++) {
-      const cands = parts(0, k).filter(z => z.every(s => s >= 1 && s <= STORY_TALK_MAX))
-        .sort((x, y) => (Math.max(...x) - Math.min(...x)) - (Math.max(...y) - Math.min(...y)) || y[0] - x[0]);
-      for (const sizes of cands) {
-        const groups = []; let a = 0; for (const s of sizes) { groups.push(lines.slice(a, a + s)); a += s; }
-        if (groups.every((gr, j) => fits(gr, j === k - 1))) return groups;
-      }
-    }
-    return lines.map(l => [l]);
-  }
-
-  const opSrc = i => `assets/op_${String(i + 1).padStart(2, "0")}.jpg`;
-  const opPre = [];
-  function opPreload(i) { if (i < window.TEXTS.opening.screens.length && !opPre[i]) opPre[i] = Object.assign(new Image(), { src: opSrc(i) }); }
-  let opIdx = 0, opPart = 0, opParts = [];
-  // 11/27-1e 決定: 話す人の名前のない文（地の文）は、エンディングと同じ帯（絵の上部）に。会話だけを白地に、1回に3つまで（こえたら次のタップ。文は変えない）
-  //   帯はその絵の最初の回だけ。会話のない絵（画面5）は帯だけ
-  const OP_WHO = /^([^「」、。！？\s（）]{1,6}(?:（[ぁ-んー]+）)?)(「[\s\S]*」)$/;   // 11/22-1: 名前にふりがなのかっこ書きがあっても（「美容師（びようし）」）話す人の名前に
-  const OP_FOOT = 40;          // 下の「タップで次へ」「○/11」の場所
-  function opChunks(lines) {
-    const narr = lines.filter(l => !OP_WHO.test(l)), talk = lines.filter(l => OP_WHO.test(l));
-    const sc = $("screen-opening"), g = storyGeo(sc), txt = $("op-text");
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${STORY_FONT}px`, lineHeight: String(STORY_LH) });
-    const room = g.H - OP_FOOT - (g.line + STORY_TALK_TOP);   // 11/27-5: 白地の高さ（線から下、下の文字の上まで）
-    const bands = storyBandGroups($("op-band"), g, narr, opHTML, STORY_BAND_ROWS.op);   // 11/27-7: 帯に入らない地の文は次のタップへ
-    const talks = storySplit(talk, gr => storyTextH(txt, gr.map(opLineHTML).join("")) <= room + 0.5);
-    return storyParts(bands, talks);
-  }
-  // 11/27-1e: ルビをつけた文（「洗（あら）った」のかっこ書きは漢字の上のルビに。11/7-30）。「——」は前の1字とくっつけて行の頭に来ないように（11/7-30）
-  //   改行はエンディングと同じ: 文字単位でふつうに折り返す（語のまとまりで止めない）。禁則は CSS の line-break: strict
-  const opHTML = t => Ruby.html(Ruby.inline(t)).replace(/([^\s<>;])(―+|—+)/g, '<span class="rbw">$1$2</span>');
-  // 会話: 話す人の名前は文頭に色つき（エンディングと同じ。名前のあとは白地の幅いっぱいで、字下げなし）
-  function opLineHTML(l) {
-    const m = l.match(OP_WHO);
-    return m ? `<p><span class="ed-who">${opHTML(m[1])}</span>${opHTML(m[2])}</p>` : `<p>${opHTML(l)}</p>`;
-  }
-  // 11/27-5・11/27-6: 絵の枠と白地は全画面で同じ（storyGeo）。文の量で絵の大きさを変えない
-  function layoutOpening() {
-    const sc = $("screen-opening"), txt = $("op-text");
-    if (!sc.clientWidth || !sc.clientHeight) return;
-    const g = storyGeo(sc);
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${STORY_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + STORY_TALK_TOP}px` });
-    storyPlace(g, $("op-img"), $("op-paper"));
-    const band = $("op-band");
-    Object.assign(band.style, { left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });
-    storyBand(band, opParts[opPart].narr.map(opHTML), STORY_BAND_ROWS.op);
-    const r = txt.getBoundingClientRect(), s0 = sc.getBoundingClientRect();
-    return { fit: r.bottom - s0.top <= g.H - OP_FOOT + 0.5, over: Math.round(r.bottom - s0.top - (g.H - OP_FOOT)) };
-  }
-  function showOpeningPage(i) {
-    const list = window.TEXTS.opening.screens;
-    opIdx = i;
-    opPreload(i); opPreload(i + 1); opPreload(i + 2);   // 見ているあいだに次の絵を先に読む
-    const img = $("op-img");
-    img.classList.remove("in"); void img.offsetWidth; img.classList.add("in");
-    img.style.visibility = "";
-    img.onerror = () => { img.style.visibility = "hidden"; };   // 絵が読めなくても、文は読める
-    img.src = opSrc(i);
-    opParts = opChunks(list[i]);
-    $("op-page").textContent = `${i + 1}/${list.length}`;   // 数字は絵の枚数のまま
-    showOpeningPart(0);
-  }
-  // 同じ絵のまま、文だけ切りかえる（10/31-8）
-  function showOpeningPart(k) {
-    opPart = k;
-    const txt = $("op-text");
-    txt.innerHTML = opParts[k].talk.map(opLineHTML).join("");
-    $("op-tap").textContent = tx(k + 1 < opParts.length ? "opening.more" : "opening.tap");
-    const r = layoutOpening();
-    storyTalkIn("op", txt, $("op-band"));   // 11/27-7: 帯があれば、ワイプが終わってから会話
-    return r;
-  }
-  // 確かめ用（11/27-1e・11/27-5）: オープニングの全部の回が入るか、帯の段の数・会話の数
-  window.__opFit = fn => {   // fn: 各回で呼ぶ確かめの関数（結果は x に）
-    showScreen("opening"); const out = [];
-    window.TEXTS.opening.screens.forEach((_, i) => {
-      showOpeningPage(i);
-      opParts.forEach((p, k) => {
-        const r = showOpeningPart(k), band = $("op-band");
-        out.push(Object.assign({ screen: i + 1, part: k + 1, narr: p.narr.length, talk: p.talk.length, rows: band.children.length,
-          bandBottom: Math.round(band.getBoundingClientRect().bottom), textTop: Math.round($("op-text").getBoundingClientRect().top),
-          lines: +band.dataset.lines || 0 }, r, fn ? { x: fn() } : {}));
-      });
-    });
-    return out;
+  // ===== オープニング（10/31-6）・エンディング（11/27-1）の紙芝居。12/19-1 で文字の出し方を作り直し =====
+  //   原稿は texts.js の opening.screens と ending.scenes（絵ごとに { who, lines } の並び。改行は原稿のとおりに固定。自動では折り返さない）
+  //   ナレーション（who が ""）: 絵の下の白地に黒い字。枠なし・左寄せ。3行分の場所
+  //   セリフ: 絵の下寄りに、白い半透明の角丸の箱（高さは3行分で固定）。左上に話す人の名前の札（色は STORY_WHO）。見本は docs/見本_ナレーション.png・見本_セリフ.png
+  //   めくり方: 「ナレーション1つ」「セリフ1つ」ずつ。ナレーションのすぐあとがセリフのときは同じタップで続けて出す。次のセリフは箱の中身だけ替わる（ナレーションは残る）。
+  //     次がナレーションなら箱を消して白地を入れ替える。絵が変わるときは全部替える
+  //   出方: ナレーションは1行ずつ左から右へワイプ（0.9秒、行と行の間0.2秒）→ 0.5秒後に箱が0.4秒でふわっと。途中のタップは全部をすぐ出すだけ（次へは進まない）
+  // 11/27-6 決定: 絵はあらかじめ同じ型（640×1137。上から77%が絵、下は画面の地と同じクリーム色 #fcf5e8）に切った画像を、枠にそのまま置く。作り方は docs/story_images.py
+  //   絵の枠・白地の上辺・「タップで次へ」「○/13」「とばす」の位置は、全画面で同じ
+  const OP_ART = 1137 / 640, STORY_LINE = 0.77;
+  const STORY = {
+    font: 14, lh: 26.6, rows: 3,          // 字14px・行の高さ1.9・3行分
+    side: 18, top: 6,                     // ナレーション: 画面の左から18px（箱の中の字と左端をそろえる）、白地の上辺から6px
+    boxSide: 8, boxPad: 10, boxDown: 3, boxUp: 6,   // 箱: 左右の余白8px、内側の余白10px（字は3px下げる。1行目のルビが札に重ならないように）、箱の下から白地の上辺まで6px（12/19-1 の仮の案）
+    wipe: 0.9, wipeGap: 0.2, talkGap: 0.5 // 秒。ワイプは CSS の .st-narr .st-in と同じ
   };
+  // 話す人の札の色（12/19-1 の仮の案）: 男性は緑か青、女性は赤かピンク。ふわりはふちの紫。どれも白い字が読める濃さ（4.5:1 以上）
+  const STORY_WHO = { "男の子": "#547a42", "女の子": "#c4436f", "お母さん": "#b83a3a", "美容師": "#2f6ea8", "女子高生": "#a63a8c", "ふわり": "#7a64a8" };
+  const opSrc = i => `assets/op_${String(i + 1).padStart(2, "0")}.jpg`;
+  const edSrc = i => `assets/ending/e${String(i + 1).padStart(2, "0")}.jpg`;
+  const ED_TITLE_FROM = 8;     // この絵の番号（シーン8）から title の曲
+  // 紙芝居1本。p: 画面の部品の id の頭（op・ed）
+  function makeStory(p, screen, src, pics, o) {
+    const el = k => $(`${p}-${k}`), pre = [];
+    const preload = i => { if (i < pics.length && !pre[i]) pre[i] = Object.assign(new Image(), { src: src(i) }); };
+    // タップごとの一覧 { pic, narr: 新しく出すナレーション, talk: 出すセリフ }
+    const steps = [];
+    pics.forEach((units, pic) => units.forEach((u, j) => {
+      const last = steps[steps.length - 1];
+      if (u.who && j && !units[j - 1].who) last.talk = u;
+      else steps.push(u.who ? { pic, talk: u } : { pic, narr: u });
+    }));
+    let at = -1, busy = false, timer = 0;
+    const rows = u => u.lines.map(t => `<div class="st-line"><span class="st-in">${Ruby.html(t)}</span></div>`).join("");
+    function layout() {
+      const sc = $(screen), W = sc.clientWidth, H = sc.clientHeight;
+      if (!W || !H) return;
+      let iw = W, ih = W * OP_ART;
+      if (ih > H) { ih = H; iw = H / OP_ART; }
+      const line = Math.round(ih * STORY_LINE * 10) / 10;
+      Object.assign(el("img").style, { width: `${iw}px`, height: `${ih}px`, left: `${(W - iw) / 2}px`, top: "0px" });
+      el("paper").style.top = `${line}px`;
+      const w = Math.max(Math.min(iw, 520), Math.min(W, 375)), x = (W - w) / 2;   // 文の場所の幅（背の低い画面で絵が細くなっても、24文字が入る幅をとる）
+      const font = Math.min(STORY.font, (w - STORY.side * 2) / 24), lh = font * STORY.lh / STORY.font;   // 幅372px より細い画面だけ、24文字が入る大きさに
+      Object.assign(sc.style, { fontSize: `${font}px` });
+      sc.style.setProperty("--st-lh", `${lh}px`);
+      Object.assign(el("narr").style, { left: `${x + STORY.side}px`, top: `${line + STORY.top}px`, height: `${lh * STORY.rows}px` });
+      const h = lh * STORY.rows + STORY.boxPad * 2;
+      Object.assign(el("box").style, { left: `${x + STORY.boxSide}px`, width: `${w - STORY.boxSide * 2}px`, height: `${h}px`, top: `${line - STORY.boxUp - h}px`, padding: `${STORY.boxPad + STORY.boxDown}px ${STORY.boxPad}px 0` });
+    }
+    function showBox(u, fade) {   // fade: 箱ごとふわっと。false は箱はそのままで中身だけ
+      const box = el("box"), was = box.classList.contains("on");
+      el("who").innerHTML = Ruby.html(u.who); el("who").style.background = STORY_WHO[u.who] || "#8a6420";
+      el("say").innerHTML = rows(u);
+      box.classList.remove("in"); el("say").classList.remove("in");
+      box.classList.add("on");
+      if (fade) { void box.offsetWidth; (was ? el("say") : box).classList.add("in"); }
+    }
+    function show(i) {
+      const s = steps[i], prev = steps[at], newPic = !prev || prev.pic !== s.pic;
+      at = i; clearTimeout(timer); busy = false;
+      if (newPic) {
+        preload(s.pic); preload(s.pic + 1); preload(s.pic + 2);   // 見ているあいだに次の絵を先に読む
+        const img = el("img");
+        img.classList.remove("in"); void img.offsetWidth; img.classList.add("in");
+        img.style.visibility = "";
+        img.onerror = () => { img.style.visibility = "hidden"; };   // 絵が読めなくても、文は読める
+        img.src = src(s.pic);
+        el("page").textContent = `${s.pic + 1}/${pics.length}`;   // 数字は絵の枚数
+        el("narr").innerHTML = "";
+        if (o.onPic) o.onPic(s.pic + 1);
+      }
+      if (newPic || s.narr) el("box").classList.remove("on", "in");
+      layout();
+      if (s.narr) {
+        el("narr").innerHTML = rows(s.narr);
+        el("narr").querySelectorAll(".st-in").forEach((e, k) => {
+          e.style.animationDelay = `${(k * (STORY.wipe + STORY.wipeGap)).toFixed(2)}s`;
+          e.addEventListener("animationend", () => e.classList.add("open"));
+        });
+        const n = s.narr.lines.length;
+        busy = true;
+        timer = setTimeout(() => { busy = false; if (s.talk) showBox(s.talk, true); }, (n * STORY.wipe + (n - 1) * STORY.wipeGap + (s.talk ? STORY.talkGap : 0)) * 1000);
+      } else showBox(s.talk, true);
+      if (o.onStep) o.onStep(s, i === steps.length - 1, !!steps[i + 1] && steps[i + 1].pic === s.pic);
+    }
+    function tap() {
+      if (busy) {   // 動きの途中なら、全部をすぐ出すだけ（次へは進まない）
+        clearTimeout(timer); busy = false;
+        el("narr").querySelectorAll(".st-in").forEach(e => e.classList.add("open"));
+        if (steps[at].talk) showBox(steps[at].talk, false);
+      } else if (at + 1 < steps.length) show(at + 1);
+      else if (o.onEnd) o.onEnd();
+    }
+    return { steps, layout, tap, preload, start() { at = -1; el("box").classList.remove("on", "in"); preload(0); preload(1); show(0); }, stop() { clearTimeout(timer); busy = false; }, state: () => ({ at, busy, n: steps.length, step: steps[at] }) };
+  }
+  const opStory = makeStory("op", "screen-opening", opSrc, window.TEXTS.opening.screens, {
+    onStep: (s, last, more) => { $("op-tap").textContent = tx(more ? "opening.more" : "opening.tap"); },
+    onEnd: () => endOpening(),
+  });
+  // 曲: シーン1〜7 は ending（1回だけ）、シーン8〜12 は title（くり返し）。切りかえは Sound.play の場面転換（0.3秒で小さく → 0.4秒の無音）
+  let edSong = "";
+  const edStory = makeStory("ed", "screen-story", edSrc, window.TEXTS.ending.scenes.map(s => s.units), {
+    onPic: n => { const song = n >= ED_TITLE_FROM ? "title" : "ending"; if (song !== edSong) { edSong = song; Sound.play(song); } },
+    onStep: (s, last) => { $("ed-tap").textContent = last ? "" : tx("ending.tap"); $("ed-go").classList.toggle("hidden", !last); },   // 最後は「タイトルへ」のボタンだけで終わる
+  });
+  window.__story = { op: opStory, ed: edStory };   // 確かめ用（tools/storyplay.mjs）
   function toOpening() {
     $("op-skip").textContent = tx("opening.skip");
     showScreen("opening");
     Sound.play("opening");   // タイトルの曲の打楽器なし（11/3-7）
-    showOpeningPage(0);
+    opStory.start();
   }
   function endOpening() {
+    opStory.stop();
     Save.data.openingSeen = true; Save.store();
     if (Save.data.introSeen) toTitle(); else showScreen("intro");   // 最初の起動では、このあと目的の画面と主人公選び（終わるとタイトルへ）
   }
-
-  // ===== エンディング（11/27-1 決定・指摘94。11/27-1b で画面の分け方を作り直し）: 紙芝居。絵の下の白地に会話、絵の上部にナレーションの帯 =====
-  //   11/27-1b 決定: めくる回数は20回以内。字の大きさは全画面で固定（14px・行間1.4）。絵は白地（下3分の1）以外を隠さない（ナレーションの細い帯だけ上にのせる）
-  //   1画面 ＝ そのシーンの会話3つまで（白地に。話す人の名前は文頭に色つき）。白地に入らないシーンは、なるべく同じ数ずつに分ける（11/27-5 から、その場で測って決める）
-  //   ナレーションは、そのシーンの最初の画面で、絵の上部に半透明の黒い帯（白い字）。いくつもあれば続けて1本の帯に。2行をこえるときは帯を2段に
-  //   文は texts.js の ending.lines（シナリオのまま。ふりがなは data/ruby.js）。話す人は who（"" はナレーション）
-  //   曲: シーン1〜7 は recipe（1回だけ）、シーン8〜12 は title（くり返し）。切りかえは Sound.play の場面転換（0.3秒で小さく → 0.4秒の無音）
-  // 11/27-1e 決定: オープニングとエンディングの字は15px・行間1.4にそろえる。ただしエンディングは画面数が20をこえるなら14pxのまま
-  //   → 15px にすると 375×667 で21画面になるので、エンディングの会話は14pxのまま（帯は15px）
-  const ED_FONT = 14;
-  const ED_TITLE_FROM = 8;     // この絵の番号（シーン8）から title の曲
-  const ED_FOOT = 32, ED_FOOT_LAST = 84;   // 下の「タップで次へ」の場所。最後の画面は「タイトルへ」のボタンの場所（ボタンは文の下、白地の中）
-  const edSrc = n => `assets/ending/e${String(n).padStart(2, "0")}.jpg`;
-  const edPre = {};
-  function edPreload(n) { if (n >= 1 && n <= 13 && !edPre[n]) edPre[n] = Object.assign(new Image(), { src: edSrc(n) }); }
-  let edIdx = 0, edImg = 0, edSong = "", edList = [];
-  // 画面の一覧: シーンごとに会話を白地に入る回に分ける（storySplit）。ナレーションはそのシーンの最初の画面に。最後のシーンの最後の回は「タイトルへ」の場所も空ける
-  function edPages() {
-    const scenes = [], pages = [];
-    for (const l of window.TEXTS.ending.lines) {
-      let s = scenes[scenes.length - 1];
-      if (!s || s.scene !== l.scene) scenes.push(s = { scene: l.scene, img: l.img, narr: [], talk: [] });
-      (l.who ? s.talk : s.narr).push(l);
-    }
-    const sc = $("screen-story"), g = storyGeo(sc), txt = $("ed-text");
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${ED_FONT}px`, lineHeight: String(STORY_LH) });
-    const room = foot => g.H - foot - (g.line + STORY_TALK_TOP);
-    scenes.forEach((s, si) => {
-      const lastScene = si === scenes.length - 1;
-      const bands = storyBandGroups($("ed-band"), g, s.narr, l => Ruby.html(l.text), STORY_BAND_ROWS.ed);   // 11/27-7: 帯に入らない地の文は次のタップへ
-      const talks = storySplit(s.talk, (gr, lastGroup) => storyTextH(txt, gr.map(edTalkHTML).join("")) <= room(lastScene && lastGroup ? ED_FOOT_LAST : ED_FOOT) + 0.5);
-      storyParts(bands, talks).forEach(p => pages.push(Object.assign({ scene: s.scene, img: s.img }, p)));
-    });
-    return pages;
-  }
-  // 11/27-1c 決定: 会話は文字単位でふつうに折り返す（語のまとまりで改行を止める処理 Cards.phraseHTML は使わない。ルビは漢字のかたまりの上につくので、そのかたまりの中では折り返さない）
-  const edTalkHTML = l => `<p><span class="ed-who">${Ruby.html(l.who)}</span>「${Ruby.html(l.text)}」</p>`;
-  // ===== ナレーションの帯（オープニング・エンディング共通） =====
-  //   11/27-6 決定: 帯は高さを固定した1つの箱（オープニング3行分、エンディング2行分）。上辺の位置も固定。文は帯の左上から。
-  //   地の文がいくつもあるときも、同じ箱の中に行として入れる（段ごとに別の帯にしない）。分け方は、行の数がいちばん少なくなる分け方
-  //   （同じ行の数なら、文の切れ目で改行する分け方。最大3つに分ける）。行が少ない画面でも帯の高さは変えない
-  //   出るときは左から右へのワイプ（11/27-1f。CSS の .ed-band-row。1.2秒・端は24pxぼかす。行のまとまりが複数なら上から0.33秒ずつずらす。11/28-3 で1.2秒・0.33秒）。帯はタップを受けないので、途中でも次へ進める
-  //   11/28-5 決定: 文が複数あるときは、帯全体を一度にワイプせず、文を1本ずつ順に左から右へワイプで出す（折り返した文は2行まとめて1回）。帯の箱は先に出しておく
-  const STORY_WIPE = 0.9, STORY_WIPE_STEP = 0.2, STORY_TALK_GAP = 0.5;   // 11/28-5: 文1本のワイプ0.9秒（CSS の .ed-band-s と同じ）・文と文の間0.2秒・最後の文のあと会話まで0.5秒   // 11/28-3: ワイプ1.2秒（CSS の band-wipe と同じ）・段のずれ0.33秒。11/28-4: ワイプ後から会話までの間0.5秒（11/28-3 は1.3）（11/28-1 は0.9・0.25・1.0）
-  function storyBandBest(box, texts) {   // いちばん行の少ない分け方を帯に描いて、その行の数を返す
-    const draw = parts => {
-      box.innerHTML = parts.map((r, j) => `<div class="ed-band-row">${r.map(t => `<span class="ed-band-s">${t}</span>`).join("　")}</div>`).join("");
-      return [...box.children].reduce((t, e) => t + Math.round(e.clientHeight / STORY_BAND_LH), 0);
-    };
-    const n = texts.length, cuts = k => k === 1 ? [[]] : k === 2 ? [...Array(n - 1)].map((_, i) => [i + 1]) : [].concat(...[...Array(n - 2)].map((_, i) => [...Array(n - 2 - i)].map((_, j) => [i + 1, i + 2 + j])));
-    const part = c => [0, ...c, n].slice(0, -1).map((x, i) => texts.slice(x, [...c, n][i]));
-    let best = null;
-    for (let k = 1; k <= Math.min(3, n); k++) for (const c of cuts(k)) { const m = draw(part(c)); if (!best || m <= best.m) best = { m, c }; }
-    return draw(part(best.c));
-  }
-  function storyBand(box, texts, rows) {   // texts: ルビつきの HTML の文。rows: 帯の高さ（行の数）
-    box.style.display = texts.length ? "" : "none";
-    box.style.height = `${rows * STORY_BAND_LH + STORY_BAND_PAD * 2}px`;   // 上下の内側の余白 5px ずつ。11/27-7: 高さは固定（入らない文は storyBandGroups で次のタップに回してある）
-    if (!texts.length) { box.innerHTML = ""; box.dataset.lines = 0; return; }
-    box.dataset.lines = storyBandBest(box, texts);   // 確かめ用: 行の数
-    box.querySelectorAll(".ed-band-s").forEach((e, k) => {   // 11/28-5: 文ごとに順に（0.9秒＋0.2秒ずつずらす）
-      e.style.animationDelay = `${(k * (STORY_WIPE + STORY_WIPE_STEP)).toFixed(2)}s`;
-      e.addEventListener("animationend", () => e.classList.add("open"));
-    });
-  }
-  // 11/27-7 決定: 帯の高さは固定のまま。帯に入らない地の文は次のタップで帯を入れ替えて出す（文の切れ目で区切る。順番はそのまま）
-  function storyBandGroups(box, g, items, html, rows) {
-    Object.assign(box.style, { display: "", left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });
-    const groups = []; let cur = [];
-    for (const it of items) {
-      if (cur.length && storyBandBest(box, cur.concat(it).map(html)) > rows) { groups.push(cur); cur = []; }
-      cur.push(it);
-    }
-    if (cur.length) groups.push(cur);
-    box.innerHTML = "";
-    return groups;
-  }
-  // 回の一覧: 帯の入れ替えの回（会話なし）→ 帯の最後の回で会話の1つめ → 会話の続き（帯なし）
-  function storyParts(bands, talks) {
-    const out = bands.slice(0, -1).map(b => ({ narr: b, talk: [] }));
-    talks.forEach((t, j) => out.push({ narr: j ? [] : (bands[bands.length - 1] || []), talk: t }));
-    return out;
-  }
-  // 11/27-7 決定: ナレーションを読んでから会話に進めるよう、帯のワイプが終わってから会話を出す
-  //   帯が新しく出る回: ワイプ（文1本0.9秒、文と文の間0.2秒。11/28-5）が終わって0.5秒後に（11/28-4）、会話を0.4秒でふわっと出す。帯のない回は会話をすぐ出す
-  //   会話が出る前（帯のワイプ中も）にタップされたら、動きを飛ばしてその回の全部を出す（次へは進まない）。もう一度タップで次へ
-  //   11/28-2 決定: 同じ画面の中の会話（2〜3つ）は一度に出さず、1つずつ順に出す（タップの回数は変えない）。
-  //   1つ目が0.4秒でふわっと出たあと0.9秒置いて2つ目、さらに0.9秒置いて3つ目（11/28-3）（帯のない回も、1つ目はすぐ・以降は同じ間隔）。
-  //   会話が全部出る前のタップは、残りをすぐ全部出す（次へは進まない）
-  const STORY_TALK_FADE = 0.4, STORY_TALK_NEXT = 0.9;   // 11/28-3: ふわっと0.4秒（CSS の talk-in と同じ）・会話と会話の間0.9秒（11/28-2 は0.3・0.7）
-  const storyWait = {};
-  function storyTalkIn(kind, txt, band) {
-    const w = storyWait[kind] || (storyWait[kind] = {});
-    clearTimeout(w.timer);
-    const rows = band.style.display === "none" ? 0 : band.querySelectorAll(".ed-band-s").length;   // 11/28-5: 文の数
-    const ps = [...txt.children];
-    w.txt = txt; w.band = band; w.ps = ps;
-    txt.classList.remove("in"); txt.style.visibility = "";
-    ps.forEach(e => { e.classList.remove("talk-in"); e.style.visibility = "hidden"; });
-    let i = 0;
-    const step = () => {
-      const e = ps[i++];
-      if (e) { e.style.visibility = ""; void e.offsetWidth; e.classList.add("talk-in"); }
-      w.busy = i < ps.length;
-      if (w.busy) w.timer = setTimeout(step, (STORY_TALK_FADE + STORY_TALK_NEXT) * 1000);
-    };
-    w.busy = true;
-    if (!rows) step();
-    else w.timer = setTimeout(step, (STORY_WIPE * rows + STORY_WIPE_STEP * (rows - 1) + STORY_TALK_GAP) * 1000);
-  }
-  function storySkip(kind) {   // 動きの途中なら全部を出して true（そのタップでは次へ進まない）
-    const w = storyWait[kind];
-    if (!w || !w.busy) return false;
-    clearTimeout(w.timer); w.busy = false;
-    w.band.querySelectorAll(".ed-band-s").forEach(e => { e.style.animation = "none"; e.classList.add("open"); });
-    w.ps.forEach(e => { if (e.style.visibility === "hidden") { e.style.visibility = ""; e.classList.remove("talk-in"); } });
-    return true;
-  }
-  // 11/27-5・11/27-6: 絵の枠と白地は全画面で同じ（storyGeo）。絵は枠にそのまま置く（storyPlace）。会話は白地の上辺から下
-  function layoutStory() {
-    const sc = $("screen-story"), txt = $("ed-text"), pg = edList[edIdx];
-    if (!sc.clientWidth || !sc.clientHeight || !pg) return {};
-    const g = storyGeo(sc);
-    storyPlace(g, $("ed-img"), $("ed-paper"));
-    Object.assign(txt.style, { width: `${g.tw}px`, fontSize: `${ED_FONT}px`, lineHeight: String(STORY_LH), top: `${g.line + STORY_TALK_TOP}px` });   // 11/27-1c: 左右の余白は12pxずつ
-    const band = $("ed-band");
-    Object.assign(band.style, { left: `${g.left}px`, width: `${g.iw}px`, fontSize: `${STORY_FONT}px`, lineHeight: `${STORY_BAND_LH}px` });   // 11/27-1e: 帯の字も15px。11/28-6: 行の高さ28.5px
-    storyBand(band, pg.narr.map(l => Ruby.html(l.text)), STORY_BAND_ROWS.ed);
-    const last = edIdx === edList.length - 1, reserve = last ? ED_FOOT_LAST : ED_FOOT;
-    const r = txt.getBoundingClientRect(), s0 = sc.getBoundingClientRect();
-    return { fit: r.bottom - s0.top <= g.H - reserve + 0.5, over: Math.round(r.bottom - s0.top - (g.H - reserve)) };
-  }
-  function showStoryPage(i) {
-    const pg = edList[i];
-    edIdx = i;
-    if (pg.img !== edImg) {   // 次の絵
-      edImg = pg.img;
-      edPreload(edImg + 1); edPreload(edImg + 2);
-      const img = $("ed-img");
-      img.classList.remove("in"); void img.offsetWidth; img.classList.add("in");
-      img.style.visibility = "";
-      img.onerror = () => { img.style.visibility = "hidden"; };
-      img.src = edSrc(edImg);
-      $("ed-page").textContent = `${edImg}/13`;   // 絵の枚数のまま（2画面に分けたシーンは同じ数が続く）
-      const song = edImg >= ED_TITLE_FROM ? "title" : "ending";
-      if (song !== edSong) { edSong = song; Sound.play(song); }
-    }
-    const txt = $("ed-text");
-    txt.innerHTML = pg.talk.map(edTalkHTML).join("");
-    const last = i === edList.length - 1;
-    $("ed-tap").textContent = last ? "" : tx("ending.tap");
-    $("ed-go").classList.toggle("hidden", !last);
-    const r = layoutStory();
-    storyTalkIn("ed", txt, $("ed-band"));   // 11/27-7: 帯があれば、ワイプが終わってから会話
-    return r;
-  }
-  // 確かめ用: 全部の画面が白地に入るか
-  window.__edFit = fn => { showScreen("story"); edList = edPages(); edImg = 0; const out = edList.map((p, i) => Object.assign({ scene: p.scene, talk: p.talk.length }, showStoryPage(i), { lines: +$("ed-band").dataset.lines || 0 }, fn ? { x: fn(i) } : {})); return out; };
   function toStory() {
     $("ed-skip").textContent = tx("ending.skip");
     $("ed-go").textContent = tx("ending.toTitle");
-    edImg = 0; edSong = "";
-    edPreload(1); edPreload(2);
+    edSong = "";
     showScreen("story");
-    edList = edPages();   // 11/27-5: 画面の大きさで白地の高さが決まるので、画面を出してから分ける
-    showStoryPage(0);
+    edStory.start();
   }
   function endStory() {
+    edStory.stop();
     Save.data.endingSeen = true; Save.store();
     $("btn-ending").classList.remove("hidden");
     toTitle();
@@ -1190,24 +1022,20 @@ const Main = (() => {
     });
     $("btn-zukan-back").addEventListener("click", toStages);
     // オープニング（10/31-6）
-    $("screen-opening").addEventListener("click", () => {
-      if (storySkip("op")) return;   // 11/27-7: 帯のワイプ・会話の出る途中なら、全部を出すだけ
-      if (opPart + 1 < opParts.length) showOpeningPart(opPart + 1);   // 同じ絵で文の続き
-      else if (opIdx + 1 < window.TEXTS.opening.screens.length) showOpeningPage(opIdx + 1); else endOpening();
-    });
+    $("screen-opening").addEventListener("click", opStory.tap);
     $("op-skip").addEventListener("click", e => { e.stopPropagation(); endOpening(); });
     $("btn-opening").textContent = tx("opening.link");
     $("btn-opening").addEventListener("click", toOpening);
     // エンディング（11/27-1）: 画面をタップで次のセリフ。最後のセリフでは「タイトルへ」だけ
-    $("screen-story").addEventListener("click", () => { if (storySkip("ed")) return; if (edIdx + 1 < edList.length) showStoryPage(edIdx + 1); });   // 11/27-7: 動きの途中なら全部を出すだけ
+    $("screen-story").addEventListener("click", edStory.tap);
     $("ed-skip").addEventListener("click", e => { e.stopPropagation(); endStory(); });
     $("ed-go").addEventListener("click", e => { e.stopPropagation(); endStory(); });
     $("btn-ending").textContent = tx("ending.link");
     $("btn-ending").classList.toggle("hidden", !Save.data.endingSeen);   // 一度見たあとだけ
     $("btn-ending").addEventListener("click", toStory);
-    window.addEventListener("resize", () => { if ($("screen-story").classList.contains("active")) layoutStory(); });
-    window.addEventListener("resize", () => { if ($("screen-opening").classList.contains("active")) layoutOpening(); });
-    opPreload(0);   // 1枚目はタイトルといっしょに読む
+    window.addEventListener("resize", () => { if ($("screen-story").classList.contains("active")) edStory.layout(); });
+    window.addEventListener("resize", () => { if ($("screen-opening").classList.contains("active")) opStory.layout(); });
+    opStory.preload(0);   // 1枚目はタイトルといっしょに読む
     $("btn-hero").textContent = window.TEXTS.intro.rechoose;
     $("btn-hero").addEventListener("click", () => showScreen("hero"));
     $("pm-retry").addEventListener("click", () => quitBattle(toBattle));
