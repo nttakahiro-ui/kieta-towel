@@ -30,6 +30,10 @@ function convertSave(d, words) {
   const names = o => Object.fromEntries(Object.keys(o || {}).filter(id => o[id] && nameOf(id)).map(id => [nameOf(id), true]));
   const out = Object.assign({}, d, { ver: SAVE_VER, cards: names(d.cards), retake: names(d.retake) });
   out.found = Object.fromEntries(Object.entries(d.found || {}).map(([s, ids]) => [s, (ids || []).map(nameOf).filter(Boolean)]));
+  // 12/19-4: 宝石（そのステージの10枚）が、変換の前はあって、あとにないステージは、「宝石ができた」演出を見た記録も消す（取り直したときに、もう一度演出が出る。12個目ならエンディングへ続く）
+  const had = s => SAVE_V1_WORDS.slice((s - 1) * 10, s * 10).every((_, i) => (d.cards || {})[(s - 1) * 10 + i + 1]);
+  const has = s => words.filter(w => w.stage === s).every(w => out.cards[w.word]);
+  out.gemsSeen = Object.fromEntries(Object.entries(d.gemsSeen || {}).filter(([s]) => !(had(+s) && !has(+s))));
   return out;
 }
 
