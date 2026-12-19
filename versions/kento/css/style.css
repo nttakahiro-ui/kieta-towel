@@ -1112,3 +1112,18 @@ button.ub.ub-s { width: auto; padding: 5px 12px 6px; font-size: 14px; }
 .st-box.in, .st-say.in { animation: op-in .4s ease-out both; }
 .st-who { position: absolute; left: 14px; top: -14px; height: 24px; box-sizing: border-box; padding: 0 14px 3px; display: flex; align-items: flex-end; border-radius: 7px; color: #fff; font-size: 12px; line-height: 18px; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .st-narr .st-in { animation: none; -webkit-mask-image: none; mask-image: none; } }
+
+/* 12/19-6（指摘118〜121）: 4画面の背景に、今いる世界の絵（bg_world1〜3）を敷く。印 data-wbg は、絵が読めたときだけ main.js がつける
+   「イラストあり」（助けたことば一覧・クイズ）＝ 絵＋うすいクリームの層。「無地」（クイズ終了後・カードを見る）＝ 強くぼかした絵＋濃い層 */
+:root { --wbg-illust: .35; --wbg-plain: .65; --wbg-blur: 12px; }   /* 層の濃さとぼかし（仮の値） */
+body[data-wbg="1"] { --wbg: url(../assets/bg_world1.jpg); }
+body[data-wbg="2"] { --wbg: url(../assets/bg_world2.jpg); }
+body[data-wbg="3"] { --wbg: url(../assets/bg_world3.jpg); }
+body[data-wbg] #screen-review, body[data-wbg] #screen-quiz {
+  background: linear-gradient(rgba(255,250,234,var(--wbg-illust)), rgba(255,250,234,var(--wbg-illust))), var(--wbg) center / cover no-repeat;
+}
+body[data-wbg] #screen-cards { isolation: isolate; }
+body[data-wbg] #screen-cards::before, body[data-wbg] #screen-cards::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+body[data-wbg] #screen-cards::before { inset: -30px; background: var(--wbg) center / cover no-repeat; filter: blur(var(--wbg-blur)); }   /* ふちがぼけて白くならないように、外へ30px広げる */
+body[data-wbg] #screen-cards::after { inset: 0; background: rgba(255,250,234,var(--wbg-plain)); }
+#cards-p2 .best-new { top: -8.5px; }   /* 12/19-6（指摘136）: 「ベスト更新！」の札を、「今回のカード」と得点の枠のまん中の高さに（下の枠との間が狭かった） */

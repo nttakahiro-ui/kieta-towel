@@ -270,7 +270,17 @@ const Main = (() => {
   let stage, world, words, lastStats = null, lastIds = [];
   // 世界ごとの色（11/7-16 決定。世界1 緑・世界2 青・世界3 紫）: body に今の世界の印。css の body[data-world] で色の変数（--green など）が替わる
   //   入れるとき: ステージ一覧（出している世界）・ステージに入るとき・ワープ（行き先の世界）。タイトル・図鑑・レシピブックなどは css で緑にもどす
-  function setWorldColor(id) { document.body.dataset.world = id; }
+  function setWorldColor(id) { document.body.dataset.world = id; worldBg(id); }
+  // 12/19-6（指摘118〜121）: 助けたことば一覧・クイズ・クイズ終了後・カードを見る の背景に、今いる世界の絵を敷く（見た目は css の body[data-wbg]）
+  //   絵が読めたときだけ印をつける。読めないあいだ・読めないときは、今までの地の色のまま
+  const worldBgs = {};
+  function worldBg(id) {
+    const im = worldBgs[id] || (worldBgs[id] = Object.assign(new Image(), { src: `assets/bg_world${id}.jpg` }));
+    const set = () => { if (+document.body.dataset.world === +id) document.body.dataset.wbg = id; };
+    if (im.complete && im.naturalWidth) return set();
+    delete document.body.dataset.wbg;
+    im.onload = set; im.onerror = () => { delete worldBgs[id]; };   // 次に来たとき、もう一度読む
+  }
   const tuneMode = /[?&]tune/.test(window.location.search);
   // デバッグ（タイトルの文字を5回続けて押すとオン。このページを開いている間だけ）
   let debugMode = false, openAll = false;
