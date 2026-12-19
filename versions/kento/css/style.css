@@ -1115,7 +1115,7 @@ button.ub.ub-s { width: auto; padding: 5px 12px 6px; font-size: 14px; }
 
 /* 12/19-6（指摘118〜121）: 4画面の背景に、今いる世界の絵（bg_world1〜3）を敷く。印 data-wbg は、絵が読めたときだけ main.js がつける
    「イラストあり」（助けたことば一覧・クイズ）＝ 絵＋うすいクリームの層。「無地」（クイズ終了後・カードを見る）＝ 強くぼかした絵＋濃い層 */
-:root { --wbg-illust: .35; --wbg-plain: .65; --wbg-blur: 12px; }   /* 層の濃さとぼかし（仮の値） */
+:root { --wbg-illust: .5; --wbg-plain: .65; --wbg-blur: 12px; }   /* 層の濃さとぼかし（12/19-7 確定） */
 body[data-wbg="1"] { --wbg: url(../assets/bg_world1.jpg); }
 body[data-wbg="2"] { --wbg: url(../assets/bg_world2.jpg); }
 body[data-wbg="3"] { --wbg: url(../assets/bg_world3.jpg); }
@@ -1127,3 +1127,6 @@ body[data-wbg] #screen-cards::before, body[data-wbg] #screen-cards::after { cont
 body[data-wbg] #screen-cards::before { inset: -30px; background: var(--wbg) center / cover no-repeat; filter: blur(var(--wbg-blur)); }   /* ふちがぼけて白くならないように、外へ30px広げる */
 body[data-wbg] #screen-cards::after { inset: 0; background: rgba(255,250,234,var(--wbg-plain)); }
 #cards-p2 .best-new { top: -8.5px; }   /* 12/19-6（指摘136）: 「ベスト更新！」の札を、「今回のカード」と得点の枠のまん中の高さに（下の枠との間が狭かった） */
+/* 12/19-7: 背景の絵に重なる2つの字に、白いふち（16方向の影で角を丸く）。クイズの「3 / 10」2px、見出し「今日助けたことば」3px。大きさ・色・位置は変わらない */
+body[data-wbg] #quiz-count { text-shadow: 2px 0px 0 #fff, 1.85px 0.77px 0 #fff, 1.41px 1.41px 0 #fff, 0.77px 1.85px 0 #fff, 0px 2px 0 #fff, -0.77px 1.85px 0 #fff, -1.41px 1.41px 0 #fff, -1.85px 0.77px 0 #fff, -2px 0px 0 #fff, -1.85px -0.77px 0 #fff, -1.41px -1.41px 0 #fff, -0.77px -1.85px 0 #fff, 0px -2px 0 #fff, 0.77px -1.85px 0 #fff, 1.41px -1.41px 0 #fff, 1.85px -0.77px 0 #fff; }
+body[data-wbg] .review-title { text-shadow: 3px 0px 0 #fff, 2.77px 1.15px 0 #fff, 2.12px 2.12px 0 #fff, 1.15px 2.77px 0 #fff, 0px 3px 0 #fff, -1.15px 2.77px 0 #fff, -2.12px 2.12px 0 #fff, -2.77px 1.15px 0 #fff, -3px 0px 0 #fff, -2.77px -1.15px 0 #fff, -2.12px -2.12px 0 #fff, -1.15px -2.77px 0 #fff, 0px -3px 0 #fff, 1.15px -2.77px 0 #fff, 2.12px -2.12px 0 #fff, 2.77px -1.15px 0 #fff; }
