@@ -30,7 +30,9 @@ const Save = (() => {
   // found: ステージごとの、発見の旅で見つけたことばの id（10/25-15。「救出の旅をもう一度」で使う。救出で10のことばすべて助けたら消す）
   // openingSeen: オープニングを見たか（10/31-6。記録がない最初の起動のときだけ自動で出す）
   // skill: 選んでいる必殺ワザ、skillsSeen: 「手に入れた！」の画面を見たワザ（10/31-10 試作）
-  let data = { cards: {}, cleared: {}, retake: {}, best: {}, hero: null, introSeen: false, openingSeen: false, endingSeen: false, world: 1, gemsSeen: {}, found: {}, glowHint: false, warpSeen: {}, skill: "clear", skillsSeen: {}, zukanSeen: 0, zukanBounce: 0, zukanTip: false };
+  // 12/19-3: ブラウザには cards・retake・found を語の名前でしまう（js/savefmt.js）。ここ（ゲームの中）では、読んだときに今の words.js の番号に直したものを使う
+  const fresh = () => ({ cards: {}, cleared: {}, retake: {}, best: {}, hero: null, introSeen: false, openingSeen: false, endingSeen: false, world: 1, gemsSeen: {}, found: {}, glowHint: false, warpSeen: {}, skill: "clear", skillsSeen: {}, zukanSeen: 0, zukanBounce: 0, zukanTip: false });
+  let data = fresh();
   // zukanSeen: カード図鑑を最後に開いたときのカードの数（これより多ければ図鑑のボタンに「NEW」。11/22-10）。zukanBounce: 「NEW」ではずませたときの数（1回だけ）
   // zukanTip: 「集めたカードはここで見られるよ」の案内（false＝まだ、"pending"＝ステージ1を初めてクリアした・次にステージ一覧で出す、true＝出した）
   // localStorage が使えなくても落ちないようにする
@@ -38,7 +40,7 @@ const Save = (() => {
     try {
       const s = window.localStorage.getItem(SAVE_KEY);
       if (s) {
-        const d = JSON.parse(s);
+        const raw = JSON.parse(s), conv = convertSave(raw, window.WORDS), d = saveToIds(conv, window.WORDS);
         data.cards = d.cards || {};
         data.cleared = d.cleared || {};
         data.retake = d.retake || {};
@@ -59,14 +61,16 @@ const Save = (() => {
         data.zukanSeen = d.zukanSeen != null ? d.zukanSeen : Object.keys(data.cards).length;
         data.zukanBounce = d.zukanBounce != null ? d.zukanBounce : data.zukanSeen;
         data.zukanTip = d.zukanTip != null ? d.zukanTip : !!data.best[1];
+        if (conv !== raw) store();   // 前の形だったとき: 今の形でしまい直す（1回だけ）
       }
     } catch (e) { /* 読めないときは空のまま */ }
   }
   function store() {
-    try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* 書けなくても続ける */ }
+    try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveToNames(data, window.WORDS))); } catch (e) { /* 書けなくても続ける */ }
   }
   return {
     load, store,
+    reset() { data = fresh(); store(); },   // 記録を消す（12/19-3: 全部を最初の形に。前はオープニング・主人公などの記録が残った）
     get data() { return data; },
     cardCount() { return Object.keys(data.cards).length; }
   };
@@ -1076,18 +1080,12 @@ const Main = (() => {
     // 記録を消す（試すとき用）
     $("btn-reset").addEventListener("click", () => {
       if (!window.confirm("集めたカードの記録を消しますか？")) return;
-      Save.data.cards = {};
-      Save.data.cleared = {};
-      Save.data.retake = {};
-      Save.data.best = {};
-      Save.data.found = {};   // 発見の記録も消す（10/25-15）
-      Save.data.glowHint = false;
-      Save.data.warpSeen = {};   // ワープの会話の演出も、もう一度見られるように（10/25-18）
-      Save.data.gemsSeen = {};   // レシピの演出を見た記録も消す（もう一度演出が見られるように）
-      Save.data.skillsSeen = {}; Save.data.skill = "clear";   // 必殺ワザの「手に入れた！」も、もう一度（10/31-10 試作）
-      Save.store();
+      Save.reset();
       TutSave.reset();   // チュートリアルを見た記録も消す（この版の分）
       titleCounts();
+      $("btn-ending").classList.add("hidden");
+      $("debug-menu").classList.add("hidden");
+      toOpening();   // 12/19-3: 初めて開いたときと同じに、オープニングから
     });
 
     // アプリが裏に回ったら、バトルと音を止める
